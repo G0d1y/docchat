@@ -1,0 +1,43 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+        env: { TEST_DATABASE_URL: "postgresql://postgres:test@localhost/postgres" }
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          cp .env.example .env
+          sed -i "s/^DB_PASSWORD=/&$(openssl rand -hex 16)/; s/^ADMIN_KEY=/&$(openssl rand -hex 32)/" .env
+          docker compose up --build --detach 
+          for i in $(seq 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ || true)
+            [ "$code" = 200 ] && exit 0
+            sleep 2
+          done
+          docker compose logs
+          exit 1

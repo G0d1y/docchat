@@ -1,0 +1,9 @@
+fastapi
+httpx
+pgvector
+psycopg[binary]
+psycopg-pool
+pypdf
+python-docx
+python-multipart
+uvicorn[standard]
